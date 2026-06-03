@@ -1,0 +1,12 @@
+{
+  "appId": "com.tusalon.arlenenailssalon",
+  "appName": "Arlene Nails Salón",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
