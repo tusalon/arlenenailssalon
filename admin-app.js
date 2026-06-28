@@ -1,13 +1,10 @@
 // admin-app.js - Panel de administración (VERSIÓN CORREGIDA CON HORARIOS POR DÍA)
 // CON BOTÓN DE NUEVA RESERVA MANUAL, CALENDARIO DE DISPONIBILIDAD
 
-console.log('🚀 ADMIN-APP.JS - Panel de administración con Nueva Reserva y Calendario Disponibilidad');
-
 window.addEventListener('error', function(e) {
     console.error('❌ Error detectado, posible versión antigua:', e.message);
     
     if (e.message.includes('Failed to load') || e.message.includes('Unexpected token')) {
-        console.log('🔄 Forzando recarga por posible versión antigua...');
         
         if (window.swRegistration) {
             window.swRegistration.unregister().then(() => {
@@ -18,25 +15,18 @@ window.addEventListener('error', function(e) {
         }
     }
 });
-
-// ============================================
-// FUNCION PARA OBTENER NEGOCIO_ID
-// ============================================
 function getNegocioId() {
     const localId = localStorage.getItem('negocioId');
     if (localId) {
-        console.log('AdminApp usando negocioId de localStorage:', localId);
         return localId;
     }
     
     if (window.NEGOCIO_ID_POR_DEFECTO) {
-        console.log('AdminApp usando NEGOCIO_ID_POR_DEFECTO:', window.NEGOCIO_ID_POR_DEFECTO);
         return window.NEGOCIO_ID_POR_DEFECTO;
     }
     
     if (typeof window.getNegocioId === 'function') {
         const id = window.getNegocioId();
-        console.log('AdminApp usando window.getNegocioId():', id);
         return id;
     }
     
@@ -44,24 +34,16 @@ function getNegocioId() {
     return null;
 }
 
-// ============================================
-// FUNCIONES DE SUPABASE
-// ============================================
-
 async function getAllBookings() {
     try {
         const negocioId = getNegocioId();
-        console.log('getAllBookings - negocioId:', negocioId);
         
         if (!negocioId) {
             console.error('❌ No hay negocioId disponible');
             return [];
         }
         
-        console.log('Obteniendo reservas para negocio:', negocioId);
-        
         const url = `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${negocioId}&select=*&order=fecha.desc,hora_inicio.asc`;
-        console.log('URL de consulta:', url);
         
         const res = await fetch(url, {
             headers: {
@@ -70,8 +52,6 @@ async function getAllBookings() {
             }
         });
         
-        console.log('📊 Status de respuesta:', res.status);
-        
         if (!res.ok) {
             const errorText = await res.text();
             console.error('❌ Error en respuesta:', errorText);
@@ -79,7 +59,6 @@ async function getAllBookings() {
         }
         
         const data = await res.json();
-        console.log('✅ Reservas obtenidas:', data.length);
         return Array.isArray(data) ? data : [];
     } catch (error) {
         console.error('Error fetching bookings:', error);
@@ -114,7 +93,6 @@ async function deleteExpiredPendingBookings(configNegocio = {}) {
 
         const eliminadas = await res.json();
         if (Array.isArray(eliminadas) && eliminadas.length > 0) {
-            console.log(`Reservas pendientes vencidas eliminadas: ${eliminadas.length}`);
             for (const booking of eliminadas) {
                 await window.notificarListaEsperaTurnoLiberado?.(booking);
             }
@@ -134,8 +112,6 @@ async function cancelBooking(id, bookingData = null) {
             console.error('a No hay negocioId disponible');
             return false;
         }
-        
-        console.log(`🗑️ Cancelando reserva ${id} para negocio:`, negocioId);
         
         const res = await fetch(
             `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${negocioId}&id=eq.${id}`,
@@ -184,8 +160,6 @@ async function createBooking(bookingData) {
             negocio_id: negocioId
         };
         
-        console.log('Creando reserva para negocio:', negocioId, dataWithNegocio);
-        
         const res = await fetch(
             `${window.SUPABASE_URL}/rest/v1/reservas`,
             {
@@ -213,10 +187,6 @@ async function createBooking(bookingData) {
         return { success: false, error: error.message };
     }
 }
-
-// ============================================
-// FUNCION PARA MARCAR TURNOS COMO COMPLETADOS
-// ============================================
 async function marcarTurnosCompletados() {
     try {
         const negocioId = getNegocioId();
@@ -234,10 +204,6 @@ async function marcarTurnosCompletados() {
         const horaActual = ahora.getHours();
         const minutosActuales = ahora.getMinutes();
         const totalMinutosActual = horaActual * 60 + minutosActuales;
-        
-        console.log('🔎 Verificando turnos para marcar como completados...');
-        console.log('Fecha LOCAL actual:', hoy);
-        console.log('Hora LOCAL actual:', `${horaActual}:${minutosActuales}`);
         
         const responsePasados = await fetch(
             `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${negocioId}&estado=eq.Reservado&fecha=lt.${hoy}&select=id,fecha,hora_inicio,hora_fin,cliente_nombre,servicio,profesional_nombre`,
@@ -274,16 +240,11 @@ async function marcarTurnosCompletados() {
             return totalMinutosFin <= totalMinutosActual;
         });
         
-        console.log(`📊 Turnos de días pasados (fecha < ${hoy}): ${turnosPasados.length}`);
-        console.log(`📊 Turnos de hoy terminados: ${turnosHoyTerminados.length}`);
-        
         const turnosACompletar = [...turnosPasados, ...turnosHoyTerminados];
         
         if (turnosACompletar.length > 0) {
-            console.log(`${turnosACompletar.length} turnos a marcar como completados`);
             
             for (const turno of turnosACompletar) {
-                console.log(`Completando turno de ${turno.cliente_nombre} - ${turno.fecha} ${turno.hora_inicio} a ${turno.hora_fin}`);
                 
                 await fetch(
                     `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${negocioId}&id=eq.${turno.id}`,
@@ -298,20 +259,13 @@ async function marcarTurnosCompletados() {
                     }
                 );
             }
-            
-            console.log(`${turnosACompletar.length} turnos marcados como completados`);
         } else {
-            console.log('a No hay turnos para completar');
         }
         
     } catch (error) {
         console.error('Error marcando turnos completados:', error);
     }
 }
-
-// ============================================
-// FUNCIONES AUXILIARES
-// ============================================
 const timeToMinutes = (time) => {
     const [hours, minutes] = time.split(':').map(Number);
     return hours * 60 + minutes;
@@ -418,19 +372,16 @@ const minutesToHoraLegible = (minutosTotales) => {
     const minutos = minutosTotales % 60;
     return `${horas.toString().padStart(2, '0')}:${minutos.toString().padStart(2, '0')}`;
 };
-
-// ============================================
-// COMPONENTE PRINCIPAL
-// ============================================
 function AdminApp() {
+    const profesionalInicial = window.getProfesionalAutenticado?.() || null;
     const [bookings, setBookings] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
     const [filterDate, setFilterDate] = React.useState('');
     const [statusFilter, setStatusFilter] = React.useState('activas');
     
-    const [userRole, setUserRole] = React.useState('admin');
-    const [userNivel, setUserNivel] = React.useState(3);
-    const [profesional, setProfesional] = React.useState(null);
+    const [userRole, setUserRole] = React.useState(profesionalInicial ? 'profesional' : 'admin');
+    const [userNivel, setUserNivel] = React.useState(profesionalInicial?.nivel || 3);
+    const [profesional, setProfesional] = React.useState(profesionalInicial);
     const [nombreNegocio, setNombreNegocio] = React.useState('Mi Negocio');
     const [logoNegocio, setLogoNegocio] = React.useState(null);
     
@@ -453,6 +404,8 @@ function AdminApp() {
     const [cargandoBloqueados, setCargandoBloqueados] = React.useState(false);
     const [nuevoBloqueo, setNuevoBloqueo] = React.useState({ nombre: '', whatsapp: '', codigo_pais: '53', motivo: '' });
     const [busquedaClienteManual, setBusquedaClienteManual] = React.useState('');
+    const [busquedaClientes, setBusquedaClientes] = React.useState('');
+    const [clienteDetalle, setClienteDetalle] = React.useState(null);
 
     const [showNuevaReservaModal, setShowNuevaReservaModal] = React.useState(false);
     const [creandoReservaManual, setCreandoReservaManual] = React.useState(false);
@@ -466,6 +419,7 @@ function AdminApp() {
         profesional_id: '',
         fecha: '',
         hora_inicio: '',
+        hora_fin: '',
         duracion_personalizada: '',
         requiereAnticipo: false
     });
@@ -499,6 +453,32 @@ function AdminApp() {
     const esProfesionalPanel = userRole === 'profesional';
     const puedeGestionarReservas = esAdminPanel || (esProfesionalPanel && userNivel >= 2);
     const puedeGestionarAvanzado = esAdminPanel || (esProfesionalPanel && userNivel >= 3);
+    const normalizarTextoProfesional = (value) => String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    const esReservaDelProfesional = (booking, profesionalActual = profesional) => {
+        if (!profesionalActual) return true;
+
+        const profesionalIdReserva = booking?.profesional_id ?? booking?.trabajador_id ?? booking?.barbero_id;
+        if (profesionalIdReserva !== undefined && profesionalIdReserva !== null && String(profesionalIdReserva) !== '') {
+            return Number(profesionalIdReserva) === Number(profesionalActual.id);
+        }
+
+        const nombreReserva = normalizarTextoProfesional(
+            booking?.profesional_nombre || booking?.trabajador_nombre || booking?.barbero_nombre
+        );
+        const nombreProfesional = normalizarTextoProfesional(profesionalActual.nombre);
+
+        if (!nombreReserva || !nombreProfesional) return false;
+        return nombreReserva === nombreProfesional || nombreReserva.includes(nombreProfesional);
+    };
+    const filtrarReservasDelProfesional = (reservas, profesionalActual = profesional) => {
+        if (!esProfesionalPanel || !profesionalActual) return Array.isArray(reservas) ? reservas : [];
+        return (Array.isArray(reservas) ? reservas : []).filter(reserva => esReservaDelProfesional(reserva, profesionalActual));
+    };
     const codigoPaisNegocio = window.getCodigoPaisTelefono ? window.getCodigoPaisTelefono(config) : '53';
     const codigoPaisClienteManual = nuevaReservaData.cliente_codigo_pais || codigoPaisNegocio;
     const paisTelefono = window.getPhoneCountryConfig ? window.getPhoneCountryConfig({ codigo_pais: codigoPaisClienteManual }) : { codigo: '53', bandera: '🇨🇺', ejemplo: '55002272' };
@@ -530,15 +510,34 @@ function AdminApp() {
         return serviciosSeleccionados.reduce((total, servicio) => total + Number(servicio.duracion || 60), 0);
     };
 
+    const getTotalManualServicios = (serviciosSeleccionados = getServiciosManualSeleccionados()) => {
+        return serviciosSeleccionados.reduce((total, servicio) => {
+            const precio = window.getPrecioServicioBase ? window.getPrecioServicioBase(servicio) : parseFloat(servicio.precio);
+            return total + (Number.isFinite(precio) ? precio : 0);
+        }, 0);
+    };
+
     const getDuracionManualTotal = (serviciosSeleccionados = getServiciosManualSeleccionados()) => {
+        if (nuevaReservaData.hora_inicio && nuevaReservaData.hora_fin) {
+            const inicio = timeToMinutes(nuevaReservaData.hora_inicio);
+            const fin = timeToMinutes(nuevaReservaData.hora_fin);
+            if (Number.isFinite(inicio) && Number.isFinite(fin)) return fin - inicio;
+        }
+
         const personalizada = parseInt(nuevaReservaData.duracion_personalizada, 10);
         if (!Number.isNaN(personalizada) && personalizada > 0) return personalizada;
         return getDuracionManualConfigurada(serviciosSeleccionados);
     };
 
+    const getHoraFinManual = (serviciosSeleccionados = getServiciosManualSeleccionados()) => {
+        if (nuevaReservaData.hora_fin) return nuevaReservaData.hora_fin;
+        if (!nuevaReservaData.hora_inicio) return '';
+        return calculateEndTime(nuevaReservaData.hora_inicio, getDuracionManualTotal(serviciosSeleccionados));
+    };
+
     const tieneDuracionManualPersonalizada = () => {
         const personalizada = parseInt(nuevaReservaData.duracion_personalizada, 10);
-        return !Number.isNaN(personalizada) && personalizada > 0;
+        return Boolean(nuevaReservaData.hora_fin) || (!Number.isNaN(personalizada) && personalizada > 0);
     };
 
     const toggleServicioManual = (nombreServicio) => {
@@ -552,7 +551,8 @@ function AdminApp() {
             ...data,
             servicio: actualizados.join(' + '),
             fecha: '',
-            hora_inicio: ''
+            hora_inicio: '',
+            hora_fin: ''
         }));
     };
 
@@ -577,6 +577,11 @@ function AdminApp() {
 
     const limpiarTelefonoCliente = normalizarTelefonoLocalSeguro;
 
+    const inferirCodigoPaisCliente = (telefono, fallback = codigoPaisClienteManual) => {
+        const detectado = window.detectarPaisTelefono ? window.detectarPaisTelefono(telefono) : null;
+        return detectado?.codigo || fallback || codigoPaisNegocio;
+    };
+
     const clientesManualFiltrados = React.useMemo(() => {
         const queryTexto = normalizarBusquedaCliente(busquedaClienteManual);
         const queryNumero = String(busquedaClienteManual || '').replace(/\D/g, '');
@@ -598,18 +603,17 @@ function AdminApp() {
     }, [busquedaClienteManual, clientesRegistrados, config?.codigo_pais]);
 
     const seleccionarClienteManual = (cliente) => {
-        setNuevaReservaData(prev => ({
-            ...prev,
-            cliente_nombre: cliente.nombre || '',
-            cliente_whatsapp: limpiarTelefonoCliente(cliente.whatsapp),
-            cliente_codigo_pais: window.normalizarTelefonoInternacional ? '' : prev.cliente_codigo_pais
-        }));
+        setNuevaReservaData(prev => {
+            const codigoCliente = inferirCodigoPaisCliente(cliente.whatsapp, prev.cliente_codigo_pais);
+            return {
+                ...prev,
+                cliente_nombre: cliente.nombre || '',
+                cliente_whatsapp: limpiarTelefonoCliente(cliente.whatsapp, codigoCliente),
+                cliente_codigo_pais: codigoCliente
+            };
+        });
         setBusquedaClienteManual('');
     };
-
-    // ============================================
-    // FUNCIÓN PARA CARGAR DÍAS CERRADOS DIRECTAMENTE DE SUPABASE
-    // ============================================
     const cargarDiasCerradosDirecto = async () => {
         try {
             const negocioId = getNegocioId();
@@ -636,10 +640,6 @@ function AdminApp() {
             return [];
         }
     };
-
-    // ============================================
-    // CARGAR CONFIGURACIÓN Y LOGO
-    // ============================================
     React.useEffect(() => {
         window.getNombreNegocio().then(nombre => {
             setNombreNegocio(nombre);
@@ -658,19 +658,13 @@ function AdminApp() {
             if (configData?.logo_url) {
                 setLogoNegocio(configData.logo_url);
             }
-            console.log('✅ Configuración recargada:', configData);
         } catch (error) {
             console.error('Error cargando config:', error);
         }
     };
-
-    // ============================================
-    // DETECTAR ROL DEL USUARIO
-    // ============================================
     React.useEffect(() => {
         const profesionalAuth = window.getProfesionalAutenticado?.();
         if (profesionalAuth) {
-            console.log('Usuario detectado como profesional:', profesionalAuth);
             setUserRole('profesional');
             setProfesional(profesionalAuth);
             setUserNivel(profesionalAuth.nivel || 1);
@@ -681,7 +675,6 @@ function AdminApp() {
                 profesional_id: profesionalAuth.id
             }));
         } else {
-            console.log('Usuario detectado como admin');
             setUserRole('admin');
             setUserNivel(3);
         }
@@ -735,7 +728,8 @@ function AdminApp() {
                         ...prev,
                         profesional_id: '',
                         fecha: '',
-                        hora_inicio: ''
+                        hora_inicio: '',
+                        hora_fin: ''
                     }));
                 }
             } catch (error) {
@@ -779,7 +773,7 @@ function AdminApp() {
         if (showNuevaReservaModal && nuevaReservaData.profesional_id) {
             cargarDisponibilidadMes(currentDate, nuevaReservaData.profesional_id);
         }
-    }, [showNuevaReservaModal, nuevaReservaData.servicio, nuevaReservaData.profesional_id, nuevaReservaData.duracion_personalizada, reservaEditando]);
+    }, [showNuevaReservaModal, nuevaReservaData.servicio, nuevaReservaData.profesional_id, nuevaReservaData.duracion_personalizada, nuevaReservaData.hora_inicio, nuevaReservaData.hora_fin, reservaEditando]);
 
     const ordenarHorarios = (horarios = []) => Array.from(new Set(horarios)).sort((a, b) => {
         const [hA, mA] = a.split(':').map(Number);
@@ -913,11 +907,7 @@ function AdminApp() {
         };
 
         cargarHorarios();
-    }, [nuevaReservaData.profesional_id, nuevaReservaData.fecha, nuevaReservaData.servicio, nuevaReservaData.duracion_personalizada, serviciosManualSeleccionados, serviciosList, reservaEditando]);
-
-    // ============================================
-    // FUNCIONES DE DISPONIBILIDAD
-    // ============================================
+    }, [nuevaReservaData.profesional_id, nuevaReservaData.fecha, nuevaReservaData.servicio, nuevaReservaData.duracion_personalizada, nuevaReservaData.hora_inicio, nuevaReservaData.hora_fin, serviciosManualSeleccionados, serviciosList, reservaEditando]);
     
     const cargarDisponibilidadMes = async (fecha, profesionalId) => {
         if (!profesionalId) return;
@@ -1069,11 +1059,6 @@ function AdminApp() {
             const horariosPorDia = horarios.horariosPorDia || {};
             const descansosPorDia = horarios.descansosPorDia || {};
             
-            console.log('=========================================');
-            console.log(`📊 Profesional ID: ${profesionalId}`);
-            console.log(`📊 Horarios por día:`, horariosPorDia);
-            console.log('=========================================');
-            
             const profesionalObj = profesionalesList.find(p => p.id === profesionalId);
             const fechasLibresPersonales = profesionalObj?.fechas_libres || [];
             
@@ -1148,9 +1133,7 @@ function AdminApp() {
                 
                 const hoy = getCurrentLocalDate();
                 if (fechaStr === hoy) {
-                    console.log(`\n📅 Analizando HOY (${fechaStr}) - ${diaSemana}:`);
                     console.log(`   Horarios del día:`, horariosDelDia.map(i => indiceToHoraLegible(i)));
-                    console.log(`   Reservas del día: ${reservasDia.length}`);
                 }
                 
                 for (const horaIndice of horariosDelDia) {
@@ -1174,11 +1157,9 @@ function AdminApp() {
                     if (tieneConflicto) {
                         horariosOcupados++;
                         if (fechaStr === hoy) {
-                            console.log(`   ❌ Horario ${slotStr} está OCUPADO`);
                         }
                     } else {
                         if (fechaStr === hoy) {
-                            console.log(`   ✅ Horario ${slotStr} está LIBRE`);
                         }
                     }
                 }
@@ -1186,8 +1167,6 @@ function AdminApp() {
                 const tieneDisponibilidad = horariosDisponiblesDia > 0 && horariosOcupados < horariosDisponiblesDia;
                 
                 if (fechaStr === hoy) {
-                    console.log(`   📊 Total horarios del día: ${horariosDelDia.length}, Ocupados: ${horariosOcupados}`);
-                    console.log(`   🟢 Disponible: ${tieneDisponibilidad}\n`);
                 }
                 
                 disponibilidad[fechaStr] = tieneDisponibilidad;
@@ -1293,10 +1272,6 @@ function AdminApp() {
             setDisponibilidadCargando(false);
         }
     };
-
-    // ============================================
-    // FUNCIONES DEL CALENDARIO
-    // ============================================
     
     const getDaysInMonth = (date) => {
         const year = date.getFullYear();
@@ -1359,7 +1334,7 @@ function AdminApp() {
     const handleDateSelect = (date) => {
         if (isDateAvailable(date)) {
             const fechaStr = formatDate(date);
-            setNuevaReservaData({...nuevaReservaData, fecha: fechaStr, hora_inicio: ''});
+            setNuevaReservaData({...nuevaReservaData, fecha: fechaStr, hora_inicio: '', hora_fin: ''});
         }
     };
     
@@ -1823,9 +1798,59 @@ function AdminApp() {
         }
     };
 
-    // ============================================
-    // CREAR RESERVA MANUAL
-    // ============================================
+    const validarRangoReservaManual = async ({ fecha, profesionalId, horaInicio, horaFin }) => {
+        if (!fecha || !profesionalId || !horaInicio || !horaFin) {
+            return { ok: false, mensaje: 'Completa fecha, hora de inicio y hora de fin.' };
+        }
+
+        const inicio = timeToMinutes(horaInicio);
+        const fin = timeToMinutes(horaFin);
+        if (!Number.isFinite(inicio) || !Number.isFinite(fin) || fin <= inicio) {
+            return { ok: false, mensaje: 'La hora de fin debe ser mayor que la hora de inicio.' };
+        }
+
+        const horarios = await window.salonConfig.getHorariosProfesional(profesionalId);
+        const [year, month, day] = fecha.split('-').map(Number);
+        const fechaLocal = new Date(year, month - 1, day);
+        const nombresDias = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+        const diaSemana = nombresDias[fechaLocal.getDay()];
+        const descansosDelDia = horarios?.descansosPorDia?.[diaSemana] || [];
+
+        if (slotTieneDescanso(inicio, fin, descansosDelDia)) {
+            return { ok: false, mensaje: 'Ese rango cruza un descanso o espacio bloqueado del profesional.' };
+        }
+
+        const negocioId = typeof getNegocioId === "function" ? getNegocioId() : (window.getNegocioIdFromConfig ? window.getNegocioIdFromConfig() : localStorage.getItem("negocioId"));
+        const response = await fetch(
+            `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${negocioId}&fecha=eq.${fecha}&profesional_id=eq.${profesionalId}&estado=neq.Cancelado&select=id,hora_inicio,hora_fin`,
+            {
+                headers: {
+                    'apikey': window.SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${window.SUPABASE_ANON_KEY}`
+                }
+            }
+        );
+
+        if (!response.ok) {
+            return { ok: false, mensaje: await response.text() };
+        }
+
+        const reservas = (await response.json()).filter(reserva => reserva.id !== reservaEditando?.id);
+        const conflicto = reservas.find(reserva => {
+            const reservaStart = timeToMinutes(reserva.hora_inicio);
+            const reservaEnd = timeToMinutes(reserva.hora_fin);
+            return (inicio < reservaEnd) && (fin > reservaStart);
+        });
+
+        if (conflicto) {
+            return {
+                ok: false,
+                mensaje: `Ese rango cruza otra cita (${formatTo12Hour(conflicto.hora_inicio)} - ${formatTo12Hour(conflicto.hora_fin)}).`
+            };
+        }
+
+        return { ok: true };
+    };
     const handleCrearReservaManual = async () => {
         if (!puedeGestionarReservas) {
             alert('Tu nivel de acceso solo permite ver reservas.');
@@ -1856,26 +1881,42 @@ function AdminApp() {
                 return;
             }
             
-            const horariosVigentes = await calcularHorariosDisponiblesManual(
-                nuevaReservaData.fecha,
-                nuevaReservaData.profesional_id,
-                serviciosSeleccionados
-            );
-            if (!horariosVigentes.includes(nuevaReservaData.hora_inicio)) {
-                setHorariosDisponibles(horariosVigentes);
-                alert('Ese horario ya no esta disponible. Elegi otro horario.');
-                return;
-            }
-
             const duracionTotal = getDuracionManualTotal(serviciosSeleccionados);
+            const totalServiciosManual = getTotalManualServicios(serviciosSeleccionados);
             const usaDuracionPersonalizada = tieneDuracionManualPersonalizada();
             if (duracionTotal <= 0) {
                 alert('La duracion de la cita debe ser mayor que 0 minutos.');
                 return;
             }
-            const endTime = calculateEndTime(nuevaReservaData.hora_inicio, duracionTotal);
+            const endTime = getHoraFinManual(serviciosSeleccionados);
+            const validacionRango = await validarRangoReservaManual({
+                fecha: nuevaReservaData.fecha,
+                profesionalId: nuevaReservaData.profesional_id,
+                horaInicio: nuevaReservaData.hora_inicio,
+                horaFin: endTime
+            });
+            if (!validacionRango.ok) {
+                const horariosVigentes = await calcularHorariosDisponiblesManual(
+                    nuevaReservaData.fecha,
+                    nuevaReservaData.profesional_id,
+                    serviciosSeleccionados
+                );
+                setHorariosDisponibles(horariosVigentes);
+                alert(validacionRango.mensaje || 'Ese horario ya no esta disponible. Elegi otro horario.');
+                return;
+            }
             const configNegocio = await window.cargarConfiguracionNegocio();
             const requiereAnticipo = nuevaReservaData.requiereAnticipo;
+            if (requiereAnticipo && configNegocio?.anticipos_por_servicio && window.calcularMontoAnticipoReservaSync) {
+                const montoAnticipoManual = window.calcularMontoAnticipoReservaSync(configNegocio, {
+                    esMultiple: serviciosSeleccionados.length > 1,
+                    servicios: serviciosSeleccionados
+                });
+                if (!montoAnticipoManual || montoAnticipoManual <= 0) {
+                    alert('Este servicio no tiene anticipo configurado. Configuralo en Servicios o desmarca requerir anticipo.');
+                    return;
+                }
+            }
             
             const bookingData = {
                 cliente_nombre: nuevaReservaData.cliente_nombre,
@@ -1889,8 +1930,6 @@ function AdminApp() {
                 hora_fin: endTime,
                 estado: requiereAnticipo ? "Pendiente" : "Reservado"
             };
-
-            console.log('Creando reserva manual. Requiere anticipo:', requiereAnticipo);
             
             let result;
             if (reservaEditando) {
@@ -1965,6 +2004,10 @@ function AdminApp() {
                             duracion: duracionTotal,
                             hora_inicio: reservasCreadas[0].hora_inicio,
                             hora_fin: reservasCreadas[reservasCreadas.length - 1].hora_fin,
+                            precio_original: totalServiciosManual,
+                            precio_final: totalServiciosManual,
+                            total_pagar: totalServiciosManual,
+                            monto_total: totalServiciosManual,
                             _reservasGrupo: reservasCreadas
                         }
                     };
@@ -2002,6 +2045,16 @@ function AdminApp() {
                         if (window.enviarConfirmacionReserva) {
                             await window.enviarConfirmacionReserva(result.data, configNegocio);
                         }
+                        if (window.enviarNotificacionPush) {
+                            const cfg = configNegocio || {};
+                            const fecha = window.formatFechaCompleta ? window.formatFechaCompleta(result.data.fecha) : result.data.fecha;
+                            const hora = window.formatTo12Hour ? window.formatTo12Hour(result.data.hora_inicio) : result.data.hora_inicio;
+                            window.enviarNotificacionPush(
+                                `${cfg.nombre || 'Salon'} - Reserva manual`,
+                                `👤 ${result.data.cliente_nombre}\n💅 ${result.data.servicio}\n📅 ${fecha} ${hora}`,
+                                'calendar', 'default'
+                            ).catch(e => console.warn('ntfy:', e));
+                        }
                     }
                 } catch (whatsappError) {
                     console.error('Error enviando WhatsApp:', whatsappError);
@@ -2018,6 +2071,7 @@ function AdminApp() {
                     profesional_id: userRole === 'profesional' ? profesional?.id : '',
                     fecha: '',
                     hora_inicio: '',
+                    hora_fin: '',
                     duracion_personalizada: '',
                     requiereAnticipo: false
                 });
@@ -2036,10 +2090,6 @@ function AdminApp() {
             setCreandoReservaManual(false);
         }
     };
-
-    // ============================================
-    // FUNCIONES DE CLIENTES
-    // ============================================
 
     const parseCsvLine = (linea, separador = ',') => {
         const valores = [];
@@ -2123,7 +2173,6 @@ function AdminApp() {
     };
     
     const loadClientesRegistrados = async () => {
-        console.log('Cargando clientes registrados...');
         setCargandoClientes(true);
         try {
             if (typeof window.getClientesRegistrados !== 'function') {
@@ -2133,7 +2182,6 @@ function AdminApp() {
             }
             
             const registrados = await window.getClientesRegistrados();
-            console.log('Registrados obtenidos:', registrados.length);
             
             if (Array.isArray(registrados)) {
                 setClientesRegistrados(registrados);
@@ -2210,7 +2258,6 @@ function AdminApp() {
             return;
         }
         if (!confirm('¿Seguro que querés eliminar este cliente? Perderá el acceso a la app.')) return;
-        console.log('🗑️ Eliminando cliente:', whatsapp);
         try {
             if (typeof window.eliminarCliente !== 'function') {
                 alert('Error: Función no disponible');
@@ -2226,29 +2273,21 @@ function AdminApp() {
             alert('Error al eliminar cliente');
         }
     };
-
-    // ============================================
-    // FUNCIONES DE RESERVAS
-    // ============================================
     const fetchBookings = async () => {
-        console.log('fetchBookings - INICIANDO CARGA');
         setLoading(true);
         try {
             let data;
             
             if (userRole === 'profesional' && profesional) {
-                console.log(`Cargando reservas de profesional ${profesional.id}...`);
                 data = await window.getReservasPorProfesional?.(profesional.id, false) || [];
             } else {
-                console.log('Llamando getAllBookings...');
                 const configActual = config || (window.cargarConfiguracionNegocio ? await window.cargarConfiguracionNegocio(true) : {});
                 await deleteExpiredPendingBookings(configActual);
                 data = await getAllBookings();
             }
             
-            console.log('Datos recibidos en fetchBookings:', data?.length || 0);
-            
             if (Array.isArray(data)) {
+                data = filtrarReservasDelProfesional(data);
                 data.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora_inicio.localeCompare(b.hora_inicio));
                 
                 await marcarTurnosCompletados();
@@ -2258,14 +2297,15 @@ function AdminApp() {
                 } else {
                     data = await getAllBookings();
                 }
+
+                data = filtrarReservasDelProfesional(data);
                 
-                console.log('RESERVAS CARGADAS:', data.length);
-                console.log('Rango de fechas:', {
-                    primera: data.length > 0 ? data[data.length-1]?.fecha : 'sin datos',
-                    ultima: data.length > 0 ? data[0]?.fecha : 'sin datos'
-                });
-                
-                setBookings(Array.isArray(data) ? data : []);
+                const reservasActualizadas = Array.isArray(data) ? data : [];
+                setBookings(reservasActualizadas);
+
+                if (window.RservasOffline?.syncFromBookings) {
+                    window.RservasOffline.syncFromBookings(reservasActualizadas);
+                }
             } else {
                 setBookings([]);
             }
@@ -2279,7 +2319,6 @@ function AdminApp() {
 
     React.useEffect(() => {
         const intervalo = setInterval(() => {
-            console.log('🔎 Verificando turnos para completar...');
             
             marcarTurnosCompletados().then(() => {
                 fetchBookings();
@@ -2297,17 +2336,7 @@ function AdminApp() {
             loadClientesRegistrados();
             loadClientesBloqueados();
         }
-        
-        console.log('Verificando auth:', {
-            userRole,
-            userNivel,
-            profesional
-        });
     }, [userRole, userNivel, profesional]);
-
-    // ============================================
-    // FUNCIÓN PARA CONFIRMAR PAGO
-    // ============================================
     const confirmarPago = async (id, bookingData) => {
         if (!puedeGestionarReservas) {
             alert('Tu nivel de acceso solo permite ver reservas.');
@@ -2366,7 +2395,9 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
 
                 window.enviarWhatsApp(bookingData.cliente_whatsapp, mensajeCliente);
 
-                alert('Pago confirmado. Grupo de servicios reservado y cliente notificada.');
+                if (window.enviarNotificacionPush) window.enviarNotificacionPush(`${nombreNegocio} - Pago confirmado`, `✅ ${bookingData.cliente_nombre}\n💅 ${bookingData.servicio}\n📅 ${fechaConDia} ${horaFormateada}`, 'white_check_mark', 'default').catch(() => {});
+                if (window.enviarPushCliente) window.enviarPushCliente({ whatsapp: bookingData.cliente_whatsapp, title: `✅ Pago confirmado — ${nombreNegocio}`, body: `Tu cita de ${bookingData.servicio} el ${fechaConDia} a las ${horaFormateada} está confirmada.` }).catch(() => {});
+
                 fetchBookings();
                 return;
             } catch (error) {
@@ -2379,7 +2410,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
         if (!confirm(`Confirmar que se recibió el pago de ${bookingData.cliente_nombre}? El turno pasará a "Reservado".`)) return;
 
         try {
-            console.log(`Confirmando pago para reserva ${id}`);
 
             const response = await fetch(
                 `${window.SUPABASE_URL}/rest/v1/reservas?negocio_id=eq.${getNegocioId()}&id=eq.${id}`,
@@ -2397,8 +2427,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             if (!response.ok) {
                 throw new Error('Error al confirmar pago');
             }
-
-            console.log('Enviando confirmacion de turno al cliente...');
 
             const configNegocio = await window.cargarConfiguracionNegocio();
             const fechaConDia = window.formatFechaCompleta ?
@@ -2429,7 +2457,9 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
 
             window.enviarWhatsApp(bookingData.cliente_whatsapp, mensajeCliente);
 
-            alert('Pago confirmado. Turno reservado y cliente notificado.');
+            if (window.enviarNotificacionPush) window.enviarNotificacionPush(`${nombreNegocio} - Pago confirmado`, `✅ ${bookingData.cliente_nombre}\n💅 ${bookingData.servicio}\n📅 ${fechaConDia} ${horaFormateada}`, 'white_check_mark', 'default').catch(() => {});
+            if (window.enviarPushCliente) window.enviarPushCliente({ whatsapp: bookingData.cliente_whatsapp, title: `✅ Pago confirmado — ${nombreNegocio}`, body: `Tu cita de ${bookingData.servicio} el ${fechaConDia} a las ${horaFormateada} está confirmada.` }).catch(() => {});
+
             fetchBookings();
 
         } catch (error) {
@@ -2437,7 +2467,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             alert('Error al confirmar el pago');
         }
     };
-
 
     // FUNCIÓN PARA BORRAR TODAS LAS RESERVAS CANCELADAS
     // ============================================
@@ -2669,10 +2698,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             alert('Error al marcar la ausencia.');
         }
     };
-
-    // ============================================
-    // HANDLE CANCEL
-    // ============================================
     const handleCancel = async (id, bookingData) => {
         if (!puedeGestionarReservas) {
             alert('Tu nivel de acceso solo permite ver reservas.');
@@ -2689,7 +2714,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             }
 
             if (todoOk) {
-                console.log('📱 Enviando notificación de cancelación del grupo por admin...');
                 bookingData.cancelado_por = 'admin';
 
                 if (window.notificarCancelacion) {
@@ -2709,7 +2733,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
         
         const ok = await cancelBooking(id, bookingData);
         if (ok) {
-            console.log('📱 Enviando notificaciones de cancelación por admin...');
             
             bookingData.cancelado_por = 'admin';
             
@@ -2734,23 +2757,15 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             localStorage.removeItem('userRole');
             localStorage.removeItem('clienteAuth');
             localStorage.removeItem('negocioId');
-            
-            console.log('Sesión cerrada, redirigiendo a index.html');
             window.location.href = 'index.html';
         }
     };
-
-    // ============================================
-    // FILTROS
-    // ============================================
     const getFilteredBookings = () => {
-        console.log('Aplicando filtros a', bookings.length, 'reservas');
+        const bookingsVisibles = filtrarReservasDelProfesional(bookings);
         
         let filtradas = filterDate
-            ? bookings.filter(b => b.fecha === filterDate)
-            : [...bookings];
-        
-        console.log('Despues filtro fecha:', filtradas.length);
+            ? bookingsVisibles.filter(b => b.fecha === filterDate)
+            : [...bookingsVisibles];
         
         let resultado;
         if (statusFilter === 'activas') {
@@ -2767,16 +2782,15 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             resultado = filtradas;
         }
         
-        console.log('Resultado final:', resultado.length);
-        
         return resultado;
     };
 
-    const activasCount = bookings.filter(b => b.estado === 'Reservado').length;
-    const pendientesCount = bookings.filter(b => b.estado === 'Pendiente').length;
-    const completadasCount = bookings.filter(b => b.estado === 'Completado').length;
-    const ausentesCount = bookings.filter(b => b.estado === 'Ausente').length;
-    const canceladasCount = bookings.filter(b => b.estado === 'Cancelado').length;
+    const bookingsVisiblesPorRol = filtrarReservasDelProfesional(bookings);
+    const activasCount = bookingsVisiblesPorRol.filter(b => b.estado === 'Reservado').length;
+    const pendientesCount = bookingsVisiblesPorRol.filter(b => b.estado === 'Pendiente').length;
+    const completadasCount = bookingsVisiblesPorRol.filter(b => b.estado === 'Completado').length;
+    const ausentesCount = bookingsVisiblesPorRol.filter(b => b.estado === 'Ausente').length;
+    const canceladasCount = bookingsVisiblesPorRol.filter(b => b.estado === 'Cancelado').length;
     const filteredBookings = getFilteredBookings();
 
     const construirResumenGrupoVisual = (grupo) => {
@@ -2867,7 +2881,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
     const agendaDays = Array.from({ length: 7 }, (_, index) => addDays(agendaWeekStart, index));
     const agendaStartStr = formatDate(agendaDays[0]);
     const agendaEndStr = formatDate(agendaDays[6]);
-    const agendaBookings = agruparReservasVisuales(bookings
+    const agendaBookings = agruparReservasVisuales(bookingsVisiblesPorRol
         .filter(b => b.fecha >= agendaStartStr && b.fecha <= agendaEndStr && b.estado !== 'Cancelado')
         .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora_inicio.localeCompare(b.hora_inicio)));
     const agendaDateStr = formatDate(agendaDate);
@@ -2889,7 +2903,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
     const puedeEditarReserva = (booking) => {
         const estado = estadoNormalizado(booking.estado);
         if (!puedeGestionarReservas) return false;
-        if (userRole === 'profesional' && profesional && Number(booking.profesional_id) !== Number(profesional.id)) return false;
+        if (userRole === 'profesional' && profesional && !esReservaDelProfesional(booking)) return false;
         return estado !== 'cancelado' && estado !== 'cancelada' && estado !== 'completado' && estado !== 'completada' && estado !== 'ausente';
     };
 
@@ -2988,9 +3002,18 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
 
     const normalizePhone = normalizarTelefonoLocalSeguro;
 
+    const getReservasCliente = (cliente) => {
+        const phone = normalizePhone(cliente?.whatsapp);
+        if (!phone) return [];
+
+        return bookings
+            .filter(b => normalizePhone(b.cliente_whatsapp) === phone)
+            .sort((a, b) => `${b.fecha || ''} ${b.hora_inicio || ''}`.localeCompare(`${a.fecha || ''} ${a.hora_inicio || ''}`));
+    };
+
     const getClienteScore = (cliente) => {
         const phone = normalizePhone(cliente.whatsapp);
-        const reservasCliente = bookings.filter(b => normalizePhone(b.cliente_whatsapp) === phone);
+        const reservasCliente = getReservasCliente(cliente);
         const total = reservasCliente.length;
         const completadas = reservasCliente.filter(b => b.estado === 'Completado').length;
         const canceladas = reservasCliente.filter(b => b.estado === 'Cancelado').length;
@@ -3085,7 +3108,8 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
     const getPrecioServicioAgenda = (nombreServicio) => {
         return extraerNombresServicioAgenda(nombreServicio).reduce((total, nombre) => {
             const servicio = buscarServicioAgenda(nombre);
-            return total + Number(servicio?.precio || 0);
+            const precio = servicio && window.getPrecioServicioBase ? window.getPrecioServicioBase(servicio) : Number(servicio?.precio || 0);
+            return total + precio;
         }, 0);
     };
 
@@ -3093,10 +3117,23 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
         const reservas = getAgendaServicios(booking);
         const costoServicios = reservas.reduce((total, reserva) => total + getPrecioServicioAgenda(reserva.servicio), 0);
         const cobroReal = reservas.reduce((total, reserva) => total + Number(reserva.monto_cobrado || 0), 0);
-        const requiereAnticipo = config?.requiere_anticipo === true || booking?.estado === 'Pendiente' || booking?.requiere_anticipo || booking?.requiereAnticipo || booking?.anticipo_recibido;
+        const anticipoPorServicio = config?.anticipos_por_servicio && window.getAnticipoServicio
+            ? reservas.reduce((total, reserva) => {
+                return total + extraerNombresServicioAgenda(reserva.servicio).reduce((suma, nombre) => {
+                    const servicio = buscarServicioAgenda(nombre);
+                    return suma + (servicio ? window.getAnticipoServicio(servicio, config) : 0);
+                }, 0);
+            }, 0)
+            : 0;
+        const requiereAnticipo = booking?.estado === 'Pendiente' || booking?.requiere_anticipo || booking?.requiereAnticipo || booking?.anticipo_recibido || (config?.requiere_anticipo === true && (!config?.anticipos_por_servicio || anticipoPorServicio > 0));
         const valorAnticipo = Number(config?.valor_anticipo ?? config?.monto_anticipo ?? 0);
-        const anticipoCalculado = config?.tipo_anticipo === 'porcentaje'
-            ? Math.round(costoServicios * (valorAnticipo / 100))
+        const monedaNegocio = String(config?.whatsapp_moneda || 'CUP').toUpperCase();
+        const anticipoCalculado = config?.anticipos_por_servicio
+            ? anticipoPorServicio
+            : config?.tipo_anticipo === 'porcentaje'
+            ? (monedaNegocio === 'USD'
+                ? Math.round(costoServicios * (valorAnticipo / 100) * 100) / 100
+                : Math.round(costoServicios * (valorAnticipo / 100)))
             : valorAnticipo;
         const anticipo = requiereAnticipo ? anticipoCalculado : 0;
         const totalMostrar = cobroReal > 0 ? cobroReal : costoServicios;
@@ -3127,7 +3164,8 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
 
     const formatMoneyEstadistica = (value) => {
         const monto = Number(value || 0);
-        return `$${monto.toLocaleString('es-CU', { maximumFractionDigits: 0 })}`;
+        const decimales = monto % 1 === 0 ? 0 : 2;
+        return `$${monto.toLocaleString('es-CU', { minimumFractionDigits: decimales, maximumFractionDigits: decimales })}`;
     };
 
     const getDateFromInput = (value) => {
@@ -3138,7 +3176,8 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
     const getServicioPrecioEstadistica = (nombreServicio) => {
         return extraerNombresServicioAgenda(nombreServicio).reduce((total, nombre) => {
             const servicio = buscarServicioAgenda(nombre);
-            return total + parseMontoEstadistica(servicio?.precio);
+            const precio = servicio && window.getPrecioServicioBase ? window.getPrecioServicioBase(servicio) : parseMontoEstadistica(servicio?.precio);
+            return total + precio;
         }, 0);
     };
 
@@ -3485,7 +3524,6 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
         
         tabs.push({ id: 'agenda', icono: '📋', label: 'Agenda' });
 
-
         if (puedeVerEstadisticas) {
             tabs.push({ id: 'estadisticas', icono: 'Stats', label: 'Estadisticas' });
         }
@@ -3516,6 +3554,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             profesional_id: userRole === 'profesional' ? profesional?.id : '',
             fecha: '',
             hora_inicio: '',
+            hora_fin: '',
             duracion_personalizada: '',
             requiereAnticipo: false
         });
@@ -3548,6 +3587,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
             profesional_id: booking.profesional_id || '',
             fecha: booking.fecha || '',
             hora_inicio: booking.hora_inicio || '',
+            hora_fin: booking.hora_fin || '',
             duracion_personalizada: booking.duracion ? String(booking.duracion) : '',
             requiereAnticipo: booking.estado === 'Pendiente'
         });
@@ -3754,7 +3794,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                 setNuevaReservaData({
                                                     ...nuevaReservaData,
                                                     cliente_codigo_pais: nuevoCodigo,
-                                                    cliente_whatsapp: normalizarTelefonoLocalSeguro(nuevaReservaData.cliente_whatsapp, nuevoCodigo)
+                                                    cliente_whatsapp: String(nuevaReservaData.cliente_whatsapp || '').replace(/\D/g, '')
                                                 });
                                             }}
                                             className="w-32 px-2 rounded-l-lg border border-r-0 border-gray-300 bg-gray-50 text-sm"
@@ -3763,7 +3803,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                 <option key={pais.id} value={pais.codigo}>{pais.bandera} +{pais.codigo}</option>
                                             ))}
                                         </select>
-                                        <input type="tel" value={nuevaReservaData.cliente_whatsapp} onChange={(e) => setNuevaReservaData({...nuevaReservaData, cliente_whatsapp: normalizarTelefonoLocalSeguro(e.target.value, codigoPaisClienteManual)})} className="w-full px-4 py-2 rounded-r-lg border border-gray-300" placeholder={paisTelefono.ejemplo || '55002272'} />
+                                        <input type="tel" value={nuevaReservaData.cliente_whatsapp} onChange={(e) => setNuevaReservaData({...nuevaReservaData, cliente_whatsapp: String(e.target.value || '').replace(/\D/g, '')})} className="w-full px-4 py-2 rounded-r-lg border border-gray-300" placeholder={paisTelefono.ejemplo || '55002272'} />
                                     </div>
                                 </div>
                                 <div>
@@ -3775,13 +3815,13 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                             value={nuevaReservaData.servicio}
                                             onChange={(e) => {
                                                 setServiciosManualSeleccionados([e.target.value].filter(Boolean));
-                                                setNuevaReservaData({...nuevaReservaData, servicio: e.target.value, fecha: '', hora_inicio: ''});
+                                                setNuevaReservaData({...nuevaReservaData, servicio: e.target.value, fecha: '', hora_inicio: '', hora_fin: ''});
                                             }}
                                             className="w-full border rounded-lg px-3 py-2"
                                         >
                                             <option value="">Seleccionar servicio</option>
                                             {serviciosList.map(s => (
-                                                <option key={s.id} value={s.nombre}>{s.nombre} ({s.duracion} min - ${s.precio})</option>
+                                                <option key={s.id} value={s.nombre}>{s.nombre} ({s.duracion} min - {window.formatearPrecioServicio ? window.formatearPrecioServicio(s) : `$${s.precio}`})</option>
                                             ))}
                                         </select>
                                     ) : (
@@ -3801,7 +3841,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                                 {seleccionado ? '✓' : ''}
                                                             </span>
                                                         </div>
-                                                        <p className="text-xs text-gray-500 mt-1">{s.duracion} min - ${s.precio}</p>
+                                                        <p className="text-xs text-gray-500 mt-1">{s.duracion} min - {window.formatearPrecioServicio ? window.formatearPrecioServicio(s) : `$${s.precio}`}</p>
                                                     </button>
                                                 );
                                             })}
@@ -3825,7 +3865,8 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                 ...nuevaReservaData,
                                                 duracion_personalizada: e.target.value.replace(/\D/g, ''),
                                                 fecha: '',
-                                                hora_inicio: ''
+                                                hora_inicio: '',
+                                                hora_fin: ''
                                             })}
                                             className="w-full border border-pink-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-pink-300 focus:border-pink-400"
                                             placeholder={`Usar ${getDuracionManualConfigurada(getServiciosManualSeleccionados())} min`}
@@ -3899,7 +3940,40 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                 )}
                                 {nuevaReservaData.fecha && (
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">Hora de inicio *</label>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Horario de la cita *</label>
+                                        <div className="grid grid-cols-2 gap-3 mb-3">
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-500 mb-1">Inicio</label>
+                                                <input
+                                                    type="time"
+                                                    value={nuevaReservaData.hora_inicio}
+                                                    onChange={(e) => setNuevaReservaData({
+                                                        ...nuevaReservaData,
+                                                        hora_inicio: e.target.value
+                                                    })}
+                                                    className="w-full border rounded-lg px-3 py-2"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-500 mb-1">Fin</label>
+                                                <input
+                                                    type="time"
+                                                    value={nuevaReservaData.hora_fin}
+                                                    onChange={(e) => setNuevaReservaData({
+                                                        ...nuevaReservaData,
+                                                        hora_fin: e.target.value,
+                                                        duracion_personalizada: ''
+                                                    })}
+                                                    className="w-full border rounded-lg px-3 py-2"
+                                                />
+                                            </div>
+                                        </div>
+                                        {nuevaReservaData.hora_inicio && (
+                                            <p className="text-xs text-gray-500 mb-3">
+                                                Duracion calculada: {getDuracionManualTotal(getServiciosManualSeleccionados())} min
+                                                {nuevaReservaData.hora_fin ? ' segun inicio y fin.' : ' segun el servicio o la duracion personalizada.'}
+                                            </p>
+                                        )}
                                         {modoHorarioManualCompleto && horariosDisponibles.length > 0 && (
                                             <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                                                 Modo admin: este dia no tiene horario normal para el profesional. Puedes elegir cualquier hora libre del dia, siempre que no choque con otra cita.
@@ -4248,6 +4322,21 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                         </div>
                         {showClientesRegistrados && (
                             <div className="space-y-5 max-h-[42rem] overflow-y-auto pr-1">
+                                {clientesRegistrados.length > 0 && (
+                                    <div className="flex items-center gap-2 border border-pink-200 rounded-xl bg-pink-50/50 px-3 py-2">
+                                        <span className="text-pink-400 text-sm">🔍</span>
+                                        <input
+                                            type="text"
+                                            value={busquedaClientes}
+                                            onChange={e => setBusquedaClientes(e.target.value)}
+                                            placeholder="Buscar por nombre o número..."
+                                            className="flex-1 bg-transparent text-sm outline-none text-gray-700 placeholder-pink-300"
+                                        />
+                                        {busquedaClientes && (
+                                            <button onClick={() => setBusquedaClientes('')} className="text-pink-400 hover:text-pink-600 text-xs">✕</button>
+                                        )}
+                                    </div>
+                                )}
                                 {(userRole === 'admin' || userNivel >= 3) && (
                                     <div className="rounded-xl border border-red-100 bg-red-50 p-4">
                                         <h3 className="font-bold text-red-700 mb-3">Lista negra</h3>
@@ -4259,7 +4348,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                     onChange={(e) => setNuevoBloqueo({
                                                         ...nuevoBloqueo,
                                                         codigo_pais: e.target.value,
-                                                        whatsapp: normalizarTelefonoLocalSeguro(nuevoBloqueo.whatsapp, e.target.value)
+                                                        whatsapp: String(nuevoBloqueo.whatsapp || '').replace(/\D/g, '')
                                                     })}
                                                     className="w-28 rounded-l-lg border border-r-0 px-2 py-2 text-sm bg-white"
                                                 >
@@ -4267,7 +4356,7 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                         <option key={pais.id} value={pais.codigo}>{pais.bandera} +{pais.codigo}</option>
                                                     ))}
                                                 </select>
-                                                <input type="tel" value={nuevoBloqueo.whatsapp} onChange={(e) => setNuevoBloqueo({...nuevoBloqueo, whatsapp: normalizarTelefonoLocalSeguro(e.target.value, nuevoBloqueo.codigo_pais || codigoPaisNegocio)})} className="border rounded-r-lg px-3 py-2 text-sm" placeholder="WhatsApp" />
+                                                <input type="tel" value={nuevoBloqueo.whatsapp} onChange={(e) => setNuevoBloqueo({...nuevoBloqueo, whatsapp: String(e.target.value || '').replace(/\D/g, '')})} className="border rounded-r-lg px-3 py-2 text-sm" placeholder="WhatsApp" />
                                             </div>
                                             <input type="text" value={nuevoBloqueo.motivo} onChange={(e) => setNuevoBloqueo({...nuevoBloqueo, motivo: e.target.value})} className="border rounded-lg px-3 py-2 text-sm" placeholder="Motivo opcional" />
                                             <button onClick={() => handleBloquearCliente()} className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-700">Bloquear</button>
@@ -4288,14 +4377,35 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                     </div>
                                 )}
                                 {cargandoClientes ? <p className="text-center text-pink-500">Cargando clientes...</p> : clientesRegistrados.length === 0 ? <p className="text-center text-gray-500">No hay clientes registrados</p> :
-                                    clientesRegistrados.map((cliente, idx) => {
+                                    (() => {
+                                        const q = busquedaClientes.toLowerCase().trim();
+                                        const qNum = busquedaClientes.replace(/\D/g, '');
+                                        const filtrados = q ? clientesRegistrados.filter(c =>
+                                            (c.nombre || '').toLowerCase().includes(q) ||
+                                            (qNum && (c.whatsapp || '').includes(qNum))
+                                        ) : clientesRegistrados;
+                                        if (filtrados.length === 0) return <p className="text-center text-gray-400 text-sm py-4">No hay clientes que coincidan con "{busquedaClientes}"</p>;
+                                        return filtrados.map((cliente, idx) => {
                                         const score = getClienteScore(cliente);
+                                        const reservasCliente = getReservasCliente(cliente);
                                         const ultimaCita = score.ultima
                                             ? `${window.formatFechaCompleta ? window.formatFechaCompleta(score.ultima.fecha) : score.ultima.fecha} ${formatTo12Hour(score.ultima.hora_inicio)}`
                                             : 'Sin citas';
 
                                         return (
-                                            <div key={idx} className="p-4 bg-gray-50 border border-gray-100 rounded-xl">
+                                            <div
+                                                key={idx}
+                                                role="button"
+                                                tabIndex="0"
+                                                onClick={() => setClienteDetalle({ cliente, reservas: reservasCliente, score })}
+                                                onKeyDown={(event) => {
+                                                    if (event.key === 'Enter' || event.key === ' ') {
+                                                        event.preventDefault();
+                                                        setClienteDetalle({ cliente, reservas: reservasCliente, score });
+                                                    }
+                                                }}
+                                                className="p-4 bg-gray-50 border border-gray-100 rounded-xl cursor-pointer hover:border-pink-200 hover:bg-pink-50/30 transition"
+                                            >
                                                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                                                     <div className="min-w-0">
                                                         <div className="flex flex-wrap items-center gap-2">
@@ -4305,14 +4415,15 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                         </div>
                                                         <p className="text-sm text-gray-500 mt-1">+{cliente.whatsapp}</p>
                                                         <p className="text-xs text-gray-500 mt-1">Ultima cita: {ultimaCita}</p>
+                                                        <p className="text-xs font-semibold text-pink-600 mt-2">Tocar para ver todos sus turnos</p>
                                                     </div>
 
                                                     {(userRole === 'admin' || userNivel >= 3) && (
                                                         <div className="flex flex-wrap gap-2">
-                                                            <button onClick={() => handleBloquearCliente(cliente)} className="px-3 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-black">
+                                                            <button onClick={(event) => { event.stopPropagation(); handleBloquearCliente(cliente); }} className="px-3 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-black">
                                                                 Bloquear
                                                             </button>
-                                                            <button onClick={() => handleEliminarCliente(cliente.whatsapp)} className="px-3 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600">
+                                                            <button onClick={(event) => { event.stopPropagation(); handleEliminarCliente(cliente.whatsapp); }} className="px-3 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600">
                                                                 Quitar
                                                             </button>
                                                         </div>
@@ -4353,9 +4464,76 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                                                 </div>
                                             </div>
                                         );
-                                    })}
+                                    });
+                                    })()}
                             </div>
                         )}
+                    </div>
+                )}
+
+                {clienteDetalle && (
+                    <div className="fixed inset-0 bg-black/50 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setClienteDetalle(null)}>
+                        <div className="bg-white w-full sm:max-w-2xl max-h-[88vh] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden" onClick={(event) => event.stopPropagation()}>
+                            <div className="p-5 border-b bg-gradient-to-r from-white to-pink-50 flex items-start justify-between gap-4">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-bold uppercase text-pink-500 tracking-wide">Historial del cliente</p>
+                                    <h3 className="text-2xl font-bold text-gray-900 truncate">{clienteDetalle.cliente.nombre || 'Cliente'}</h3>
+                                    <p className="text-sm text-gray-500">+{clienteDetalle.cliente.whatsapp}</p>
+                                    <div className="flex flex-wrap gap-2 mt-3">
+                                        <span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${clienteDetalle.score.tone}`}>{clienteDetalle.score.label}</span>
+                                        <span className="px-2.5 py-1 rounded-full bg-white border text-xs font-semibold text-gray-700">Score {clienteDetalle.score.score}/100</span>
+                                        <span className="px-2.5 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-100 text-xs font-semibold">{clienteDetalle.reservas.length} turnos</span>
+                                    </div>
+                                </div>
+                                <button onClick={() => setClienteDetalle(null)} className="w-10 h-10 rounded-full bg-white border text-gray-500 hover:text-gray-900 hover:bg-gray-50 text-xl leading-none">×</button>
+                            </div>
+
+                            <div className="p-5 overflow-y-auto max-h-[68vh] space-y-3">
+                                {clienteDetalle.reservas.length === 0 ? (
+                                    <div className="text-center py-10 bg-gray-50 rounded-xl border border-gray-100">
+                                        <p className="text-gray-500">Este cliente aún no tiene turnos registrados.</p>
+                                    </div>
+                                ) : (
+                                    clienteDetalle.reservas.map((reserva, index) => {
+                                        const estado = reserva.estado || 'Reservado';
+                                        const estadoClass = agendaStatusStyle[estado] || 'bg-gray-50 border-l-gray-400 border-gray-100 text-gray-900';
+                                        const fecha = window.formatFechaCompleta ? window.formatFechaCompleta(reserva.fecha) : reserva.fecha;
+                                        const horaInicio = formatTo12Hour(reserva.hora_inicio);
+                                        const horaFin = reserva.hora_fin ? formatTo12Hour(reserva.hora_fin) : '';
+                                        const cobro = Number(reserva.monto_cobrado || 0);
+
+                                        return (
+                                            <div key={reserva.id || index} className={`rounded-xl border border-l-4 p-4 ${estadoClass}`}>
+                                                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-bold">{fecha}</p>
+                                                        <p className="text-lg font-extrabold">{horaInicio}{horaFin ? ` - ${horaFin}` : ''}</p>
+                                                        <p className="font-semibold mt-2">{reserva.servicio || 'Servicio sin nombre'}</p>
+                                                        <p className="text-sm opacity-80">Profesional: {reserva.profesional_nombre || 'No asignado'}</p>
+                                                    </div>
+                                                    <span className="self-start px-3 py-1 rounded-full bg-white/80 border text-xs font-bold">{estado}</span>
+                                                </div>
+
+                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-sm">
+                                                    <div className="bg-white/70 rounded-lg p-2 border">
+                                                        <p className="text-xs opacity-70">WhatsApp</p>
+                                                        <p className="font-semibold">+{reserva.cliente_whatsapp || clienteDetalle.cliente.whatsapp}</p>
+                                                    </div>
+                                                    <div className="bg-white/70 rounded-lg p-2 border">
+                                                        <p className="text-xs opacity-70">Cobro real</p>
+                                                        <p className="font-semibold">{cobro > 0 ? `$${cobro}` : 'Sin registrar'}</p>
+                                                    </div>
+                                                    <div className="bg-white/70 rounded-lg p-2 border">
+                                                        <p className="text-xs opacity-70">ID cita</p>
+                                                        <p className="font-semibold truncate">{reserva.id || '-'}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
                     </div>
                 )}
 
@@ -4619,9 +4797,20 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
                         )}
 
                         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
-                            <div className="flex flex-wrap gap-3 items-center">
-                                <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} className="border rounded-lg px-3 py-2 text-sm" />
-                                {filterDate && <button onClick={() => setFilterDate('')} className="text-pink-500 text-sm">Limpiar filtro</button>}
+                            <div className="space-y-2">
+                                <p className="text-xs uppercase tracking-wide text-gray-500 font-bold">Filtrar por día</p>
+                                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center">
+                                    <input
+                                        type="date"
+                                        value={filterDate}
+                                        onChange={(e) => setFilterDate(e.target.value)}
+                                        className="col-span-2 sm:col-span-1 border border-gray-300 bg-white text-gray-900 rounded-lg px-3 py-2 text-sm font-semibold shadow-sm min-h-[42px]"
+                                        style={{ colorScheme: 'light' }}
+                                    />
+                                    <button onClick={() => setFilterDate(getCurrentLocalDate())} className={`px-3 py-2 rounded-lg text-sm font-bold border ${filterDate === getCurrentLocalDate() ? 'bg-pink-500 text-white border-pink-500' : 'bg-gray-100 text-gray-800 border-gray-200'}`}>Hoy</button>
+                                    <button onClick={() => setFilterDate(formatDate(addDays(new Date(), 1)))} className={`px-3 py-2 rounded-lg text-sm font-bold border ${filterDate === formatDate(addDays(new Date(), 1)) ? 'bg-pink-500 text-white border-pink-500' : 'bg-gray-100 text-gray-800 border-gray-200'}`}>Mañana</button>
+                                    <button onClick={() => setFilterDate('')} className={`px-3 py-2 rounded-lg text-sm font-bold border ${!filterDate ? 'bg-gray-900 text-white border-gray-900' : 'bg-gray-100 text-gray-800 border-gray-200'}`}>Todas</button>
+                                </div>
                             </div>
 
                             <div className="flex flex-wrap gap-2 items-center">
@@ -4719,4 +4908,3 @@ Cualquier cambio, podés cancelarlo desde la app con hasta 1 hora de anticipaci�
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(<AdminApp />);
-
